@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ChromeSort - Ball Sort Puzzle</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1A1A2E;
+            color: white;
+        }
+        
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            align-items: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        
+        .screen.active {
+            display: flex;
+        }
+        
+        /* Main Menu Styles */
+        #menu-screen {
+            justify-content: center;
+            background: #1A1A2E;
+            position: relative;
+            overflow: hidden;
+        }
+
+        
+        #menu-bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        
+        .menu-content {
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 40px;
+        }
+        
+        .game-title {
+            font-size: 48px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        
+        .title-letter {
+            display: inline-block;
+            animation: bounce 0.6s ease infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        
+        .btn {
+            padding: 16px 48px;
+            font-size: 20px;
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(255,255,255,0.9);
+            color: #1A1A2E;
+            min-width: 180px;
+            touch-action: manipulation;
+        }
+        
+        .btn:hover, .btn:active {
+            transform: scale(1.05);
+            background: white;
+        }
+
+        
+        .btn-small {
+            padding: 10px 20px;
+            font-size: 14px;
+            min-width: auto;
+        }
+        
+        .sound-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            cursor: pointer;
+            font-size: 24px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Level Select Styles */
+        #levelselect-screen {
+            padding: 20px;
+            padding-top: 70px;
+        }
+        
+        .level-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: #1A1A2E;
+            z-index: 100;
+            padding: 15px 20px;
+        }
+        
+        .level-header h2 {
+            font-size: 24px;
+        }
+        
+        .back-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            cursor: pointer;
+            font-size: 20px;
+            color: white;
+        }
+
+        
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 360px;
+            margin-top: 20px;
+            padding-bottom: 40px;
+            overflow-y: auto;
+        }
+        
+        .level-btn {
+            aspect-ratio: 1;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            background: #16213E;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        
+        .level-btn:hover:not(.locked) {
+            transform: scale(1.05);
+            background: #0F3460;
+        }
+        
+        .level-btn.completed {
+            background: #2ECC71;
+        }
+        
+        .level-btn.locked {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+        }
+        
+        .stars {
+            font-size: 12px;
+            letter-spacing: 2px;
+        }
+        
+        /* Game Screen Styles */
+        #game-screen {
+            padding: 10px;
+        }
+        
+        .game-header {
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 5px;
+        }
+
+        
+        .game-header-left, .game-header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .level-display, .moves-display {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        #game-canvas {
+            display: block;
+            max-width: 420px;
+            touch-action: none;
+        }
+        
+        .game-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 420px;
+        }
+        
+        .game-btn {
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.15);
+            color: white;
+            transition: all 0.2s ease;
+            min-width: 80px;
+        }
+        
+        .game-btn:hover, .game-btn:active {
+            background: rgba(255,255,255,0.25);
+        }
+        
+        .game-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .hint-btn {
+            position: relative;
+        }
+        
+        .hint-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 10px;
+            white-space: nowrap;
+            margin-bottom: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+        }
+
+        
+        .hint-btn:hover .hint-tooltip {
+            opacity: 1;
+        }
+        
+        .ad-placeholder {
+            width: 320px;
+            height: 50px;
+            background: #333;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 12px;
+            margin-top: 15px;
+        }
+        
+        .stuck-btn {
+            display: none;
+            margin-top: 10px;
+            background: #E67E22;
+            color: white;
+        }
+        
+        .stuck-btn.visible {
+            display: block;
+        }
+        
+        /* Win Screen Styles */
+        #win-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .win-content {
+            text-align: center;
+            animation: scaleIn 0.4s ease;
+        }
+        
+        @keyframes scaleIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        
+        .win-title {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #F1C40F;
+        }
+        
+        .win-stars {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .win-moves {
+            font-size: 18px;
+            margin-bottom: 30px;
+            color: #aaa;
+        }
+
+        
+        .win-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        /* Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+        
+        .shake {
+            animation: shake 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Menu Screen -->
+    <div id="menu-screen" class="screen active">
+        <canvas id="menu-bg-canvas"></canvas>
+        <button class="sound-toggle" id="menu-sound-toggle">🔊</button>
+        <div class="menu-content">
+            <h1 class="game-title" id="game-title"></h1>
+            <button class="btn" id="play-btn">Play</button>
+        </div>
+    </div>
+    
+    <!-- Level Select Screen -->
+    <div id="levelselect-screen" class="screen">
+        <div class="level-header">
+            <button class="back-btn" id="level-back-btn">←</button>
+            <h2>Select Level</h2>
+            <button class="sound-toggle" id="level-sound-toggle">🔊</button>
+        </div>
+        <div class="level-grid" id="level-grid"></div>
+    </div>
+    
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+        <div class="game-header">
+            <div class="game-header-left">
+                <button class="back-btn" id="game-back-btn">←</button>
+                <span class="level-display">Level <span id="level-num">1</span></span>
+            </div>
+            <div class="game-header-right">
+                <span class="moves-display">Moves: <span id="move-count">0</span></span>
+                <button class="sound-toggle" id="game-sound-toggle">🔊</button>
+            </div>
+        </div>
+        <canvas id="game-canvas"></canvas>
+
+        <div class="game-controls">
+            <button class="game-btn" id="undo-btn">Undo</button>
+            <button class="game-btn" id="newgame-btn">New Game</button>
+            <button class="game-btn hint-btn" id="hint-btn">
+                Hint
+                <span class="hint-tooltip">Watch ad for hint</span>
+            </button>
+        </div>
+        <button class="game-btn stuck-btn" id="stuck-btn">Stuck? Add a tube!</button>
+        <div class="ad-placeholder">Ad placeholder</div>
+    </div>
+    
+    <!-- Win Screen -->
+    <div id="win-screen" class="screen">
+        <div class="win-content">
+            <h1 class="win-title">Level Complete!</h1>
+            <div class="win-stars" id="win-stars">⭐⭐⭐</div>
+            <p class="win-moves">Completed in <span id="win-move-count">0</span> moves</p>
+            <div class="win-buttons">
+                <button class="btn" id="nextlevel-btn">Next Level</button>
+                <button class="btn btn-small" id="playagain-btn">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ==================== CONSTANTS ====================
+    const COLORS = [
+        '#E74C3C', // 0: Red
+        '#3498DB', // 1: Blue
+        '#2ECC71', // 2: Green
+        '#F1C40F', // 3: Yellow
+        '#9B59B6', // 4: Purple
+        '#E67E22', // 5: Orange
+        '#FF69B4', // 6: Pink
+        '#1ABC9C', // 7: Teal
+        '#8B4513', // 8: Brown
+        '#95A5A6'  // 9: Gray
+    ];
+    
+    const TITLE_COLORS = [
+        '#E74C3C', '#3498DB', '#2ECC71', '#F1C40F', 
+        '#9B59B6', '#E67E22', '#FF69B4', '#1ABC9C', '#E74C3C', '#3498DB'
+    ];
+
+    
+    // Pre-designed levels (10 levels)
+    const LEVELS = [
+        // Level 1 (Tutorial - 4 colors, 6 tubes, 2 empty)
+        [[0,1,0,1], [1,0,1,0], [2,3,2,3], [3,2,3,2], [], []],
+        // Level 2 (4 colors, 6 tubes, 2 empty)
+        [[0,1,2,3], [3,2,1,0], [1,3,0,2], [2,0,3,1], [], []],
+        // Level 3 (4 colors, 6 tubes, 2 empty)
+        [[0,0,1,2], [2,1,3,0], [3,2,0,1], [1,3,2,3], [], []],
+        // Level 4 (5 colors, 7 tubes, 2 empty)
+        [[0,1,2,3], [4,0,1,2], [3,4,0,1], [2,3,4,0], [1,2,3,4], [], []],
+        // Level 5 (5 colors, 7 tubes, 2 empty)
+        [[0,4,3,1], [2,0,4,3], [1,2,0,4], [3,1,2,0], [4,3,1,2], [], []],
+        // Level 6 (6 colors, 8 tubes, 2 empty)
+        [[0,1,2,3], [4,5,0,1], [2,3,4,5], [0,1,2,3], [4,5,0,1], [2,3,4,5], [], []],
+        // Level 7 (6 colors, 8 tubes, 2 empty)
+        [[5,0,3,1], [2,4,0,5], [3,1,4,2], [0,5,1,3], [4,2,5,0], [1,3,2,4], [], []],
+        // Level 8 (6 colors, 8 tubes, 2 empty)
+        [[0,2,4,1], [3,5,0,2], [4,1,3,5], [0,2,4,1], [3,5,0,2], [4,1,3,5], [], []],
+        // Level 9 (7 colors, 9 tubes, 2 empty)
+        [[0,1,2,3], [4,5,6,0], [1,2,3,4], [5,6,0,1], [2,3,4,5], [6,0,1,2], [3,4,5,6], [], []],
+        // Level 10 (7 colors, 9 tubes, 2 empty)
+        [[6,3,1,4], [0,5,2,6], [3,1,4,0], [5,2,6,3], [1,4,0,5], [2,6,3,1], [4,0,5,2], [], []]
+    ];
+    
+    // Optimal moves for star calculation (estimates)
+    const OPTIMAL_MOVES = [8, 12, 14, 18, 20, 26, 28, 30, 38, 42];
+    
+    // ==================== GAME STATE ====================
+    const GameState = {
+        tubes: [],
+        selectedTube: -1,
+        moveHistory: [],
+        currentLevel: 1,
+        moveCount: 0,
+        isAnimating: false,
+        gameWon: false,
+        undoCount: 0,
+        hintMove: null
+    };
+
+    
+    // Animation state
+    const Animation = {
+        active: false,
+        type: null,
+        progress: 0,
+        startTime: 0,
+        duration: 0,
+        data: {},
+        confetti: []
+    };
+    
+    // Layout calculations
+    let Layout = {
+        tubeWidth: 50,
+        tubeHeight: 160,
+        ballRadius: 18,
+        ballSpacing: 36,
+        tubeSpacing: 12,
+        liftHeight: 20,
+        tubePositions: [],
+        canvasWidth: 0,
+        canvasHeight: 0
+    };
+    
+    // ==================== STORAGE ====================
+    const Storage = {
+        keys: {
+            level: 'chromesort_level',
+            best: 'chromesort_best',
+            sound: 'chromesort_sound',
+            streak: 'chromesort_daily_streak',
+            lastPlayed: 'chromesort_last_played'
+        },
+        save(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch(e) { console.warn('Storage save failed', e); }
+        },
+        load(key, defaultValue) {
+            try {
+                const val = localStorage.getItem(key);
+                return val ? JSON.parse(val) : defaultValue;
+            } catch(e) { return defaultValue; }
+        }
+    };
+    
+    // ==================== SOUND SYSTEM ====================
+    let audioCtx = null;
+    let soundEnabled = true;
+    
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    
+    function playSound(type) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            
+            switch(type) {
+                case 'click':
+                    osc.frequency.value = 440;
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                    break;
+                case 'drop':
+                    osc.frequency.value = 180;
+                    osc.type = 'sine';
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                    break;
+                case 'invalid':
+                    osc.frequency.value = 100;
+                    osc.type = 'sawtooth';
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                    break;
+                case 'win':
+                    const notes = [262, 330, 392, 523];
+                    notes.forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.value = freq;
+                        g.gain.setValueAtTime(0.3, now + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.15);
+                        o.start(now + i * 0.1);
+                        o.stop(now + i * 0.1 + 0.15);
+                    });
+                    break;
+                case 'undo':
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.linearRampToValueAtTime(200, now + 0.1);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                    break;
+            }
+        } catch(e) { console.warn('Sound error', e); }
+    }
+
+    
+    // ==================== CANVAS & RENDERING ====================
+    let gameCanvas, gameCtx;
+    let menuCanvas, menuCtx;
+    let menuBalls = [];
+    
+    function initCanvas() {
+        gameCanvas = document.getElementById('game-canvas');
+        gameCtx = gameCanvas.getContext('2d');
+        menuCanvas = document.getElementById('menu-bg-canvas');
+        menuCtx = menuCanvas.getContext('2d');
+        
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+    }
+    
+    function resizeCanvas() {
+        const maxWidth = Math.min(window.innerWidth - 20, 420);
+        const dpr = window.devicePixelRatio || 1;
+        
+        // Game canvas
+        Layout.canvasWidth = maxWidth;
+        Layout.canvasHeight = 340;
+        gameCanvas.width = Layout.canvasWidth * dpr;
+        gameCanvas.height = Layout.canvasHeight * dpr;
+        gameCanvas.style.width = Layout.canvasWidth + 'px';
+        gameCanvas.style.height = Layout.canvasHeight + 'px';
+        gameCtx.scale(dpr, dpr);
+        
+        // Menu canvas
+        menuCanvas.width = window.innerWidth * dpr;
+        menuCanvas.height = window.innerHeight * dpr;
+        menuCanvas.style.width = window.innerWidth + 'px';
+        menuCanvas.style.height = window.innerHeight + 'px';
+        menuCtx.scale(dpr, dpr);
+        
+        calculateLayout();
+        render();
+    }
+    
+    function calculateLayout() {
+        const tubeCount = GameState.tubes.length || 6;
+        const topRow = Math.ceil(tubeCount / 2);
+        const bottomRow = tubeCount - topRow;
+        
+        Layout.tubeWidth = 50;
+        Layout.tubeHeight = 150;
+        Layout.ballRadius = 18;
+        Layout.ballSpacing = 34;
+        Layout.tubeSpacing = 10;
+        
+        const topRowWidth = topRow * Layout.tubeWidth + (topRow - 1) * Layout.tubeSpacing;
+        const bottomRowWidth = bottomRow * Layout.tubeWidth + (bottomRow - 1) * Layout.tubeSpacing;
+        const topStartX = (Layout.canvasWidth - topRowWidth) / 2;
+        const bottomStartX = (Layout.canvasWidth - bottomRowWidth) / 2;
+        
+        Layout.tubePositions = [];
+
+        
+        // Top row
+        for (let i = 0; i < topRow; i++) {
+            Layout.tubePositions.push({
+                x: topStartX + i * (Layout.tubeWidth + Layout.tubeSpacing),
+                y: 30,
+                centerX: topStartX + i * (Layout.tubeWidth + Layout.tubeSpacing) + Layout.tubeWidth / 2
+            });
+        }
+        
+        // Bottom row
+        for (let i = 0; i < bottomRow; i++) {
+            Layout.tubePositions.push({
+                x: bottomStartX + i * (Layout.tubeWidth + Layout.tubeSpacing),
+                y: 30 + Layout.tubeHeight + 20,
+                centerX: bottomStartX + i * (Layout.tubeWidth + Layout.tubeSpacing) + Layout.tubeWidth / 2
+            });
+        }
+    }
+    
+    function render() {
+        if (!gameCtx) return;
+        
+        // Clear canvas
+        gameCtx.fillStyle = '#1A1A2E';
+        gameCtx.fillRect(0, 0, Layout.canvasWidth, Layout.canvasHeight);
+        
+        // Draw tubes and balls
+        GameState.tubes.forEach((tube, index) => {
+            drawTube(index);
+            drawBalls(index);
+        });
+        
+        // Draw lifted ball if selected
+        if (GameState.selectedTube >= 0 && !Animation.active) {
+            drawLiftedBall(GameState.selectedTube);
+        }
+        
+        // Draw animation
+        if (Animation.active) {
+            drawAnimation();
+        }
+        
+        // Draw confetti
+        if (Animation.confetti.length > 0) {
+            drawConfetti();
+        }
+        
+        // Draw hint highlight
+        if (GameState.hintMove) {
+            drawHintHighlight();
+        }
+    }
+    
+    function drawTube(index) {
+        const pos = Layout.tubePositions[index];
+        if (!pos) return;
+        
+        const isSelected = GameState.selectedTube === index;
+        const isHintSource = GameState.hintMove && GameState.hintMove.from === index;
+        const isHintDest = GameState.hintMove && GameState.hintMove.to === index;
+
+        
+        gameCtx.save();
+        
+        // Glow effect for selected tube
+        if (isSelected) {
+            gameCtx.shadowColor = '#E94560';
+            gameCtx.shadowBlur = 15;
+        } else if (isHintSource) {
+            gameCtx.shadowColor = '#F1C40F';
+            gameCtx.shadowBlur = 12;
+        } else if (isHintDest) {
+            gameCtx.shadowColor = '#2ECC71';
+            gameCtx.shadowBlur = 12;
+        }
+        
+        // Draw tube body
+        gameCtx.fillStyle = '#16213E';
+        gameCtx.strokeStyle = isSelected ? '#E94560' : '#0F3460';
+        gameCtx.lineWidth = 3;
+        
+        // Rounded rectangle for tube
+        const x = pos.x;
+        const y = pos.y;
+        const w = Layout.tubeWidth;
+        const h = Layout.tubeHeight;
+        const r = 8;
+        
+        gameCtx.beginPath();
+        gameCtx.moveTo(x, y);
+        gameCtx.lineTo(x, y + h - r);
+        gameCtx.quadraticCurveTo(x, y + h, x + r, y + h);
+        gameCtx.lineTo(x + w - r, y + h);
+        gameCtx.quadraticCurveTo(x + w, y + h, x + w, y + h - r);
+        gameCtx.lineTo(x + w, y);
+        gameCtx.fill();
+        gameCtx.stroke();
+        
+        gameCtx.restore();
+    }
+    
+    function drawBalls(tubeIndex) {
+        const tube = GameState.tubes[tubeIndex];
+        const pos = Layout.tubePositions[tubeIndex];
+        if (!pos || !tube) return;
+        
+        const isSelected = GameState.selectedTube === tubeIndex;
+        const ballsToDraw = isSelected && !Animation.active ? tube.length - 1 : tube.length;
+        
+        for (let i = 0; i < ballsToDraw; i++) {
+            const colorIndex = tube[i];
+            const ballY = pos.y + Layout.tubeHeight - Layout.ballRadius - 6 - i * Layout.ballSpacing;
+            const ballX = pos.centerX;
+            
+            drawBall(ballX, ballY, COLORS[colorIndex]);
+        }
+    }
+
+    
+    function drawBall(x, y, color) {
+        const r = Layout.ballRadius;
+        
+        // Create gradient for 3D effect
+        const gradient = gameCtx.createRadialGradient(x - r/3, y - r/3, r/6, x, y, r);
+        gradient.addColorStop(0, lightenColor(color, 40));
+        gradient.addColorStop(0.5, color);
+        gradient.addColorStop(1, darkenColor(color, 30));
+        
+        gameCtx.beginPath();
+        gameCtx.arc(x, y, r, 0, Math.PI * 2);
+        gameCtx.fillStyle = gradient;
+        gameCtx.fill();
+        
+        // Highlight
+        gameCtx.beginPath();
+        gameCtx.arc(x - r/3, y - r/3, r/4, 0, Math.PI * 2);
+        gameCtx.fillStyle = 'rgba(255,255,255,0.3)';
+        gameCtx.fill();
+    }
+    
+    function drawLiftedBall(tubeIndex) {
+        const tube = GameState.tubes[tubeIndex];
+        const pos = Layout.tubePositions[tubeIndex];
+        if (!pos || !tube || tube.length === 0) return;
+        
+        const colorIndex = tube[tube.length - 1];
+        const ballX = pos.centerX;
+        const ballY = pos.y - Layout.liftHeight;
+        
+        drawBall(ballX, ballY, COLORS[colorIndex]);
+    }
+    
+    function drawAnimation() {
+        if (Animation.type === 'drop') {
+            const { fromPos, toPos, color, fromIndex, toIndex } = Animation.data;
+            const progress = Animation.progress;
+            
+            // Ease out
+            const eased = 1 - Math.pow(1 - progress, 2);
+            
+            const x = fromPos.x + (toPos.x - fromPos.x) * eased;
+            const y = fromPos.y + (toPos.y - fromPos.y) * eased;
+            
+            drawBall(x, y, COLORS[color]);
+        }
+    }
+
+    
+    function drawConfetti() {
+        Animation.confetti.forEach(p => {
+            gameCtx.fillStyle = p.color;
+            gameCtx.fillRect(p.x, p.y, p.size, p.size);
+        });
+    }
+    
+    function drawHintHighlight() {
+        // Hint is drawn via tube glow in drawTube
+    }
+    
+    // Color utilities
+    function lightenColor(color, percent) {
+        const num = parseInt(color.slice(1), 16);
+        const amt = Math.round(2.55 * percent);
+        const R = Math.min(255, (num >> 16) + amt);
+        const G = Math.min(255, ((num >> 8) & 0x00FF) + amt);
+        const B = Math.min(255, (num & 0x0000FF) + amt);
+        return `#${(1 << 24 | R << 16 | G << 8 | B).toString(16).slice(1)}`;
+    }
+    
+    function darkenColor(color, percent) {
+        const num = parseInt(color.slice(1), 16);
+        const amt = Math.round(2.55 * percent);
+        const R = Math.max(0, (num >> 16) - amt);
+        const G = Math.max(0, ((num >> 8) & 0x00FF) - amt);
+        const B = Math.max(0, (num & 0x0000FF) - amt);
+        return `#${(1 << 24 | R << 16 | G << 8 | B).toString(16).slice(1)}`;
+    }
+    
+    // ==================== MENU BACKGROUND ANIMATION ====================
+    function initMenuBalls() {
+        menuBalls = [];
+        for (let i = 0; i < 20; i++) {
+            menuBalls.push({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                vy: 0.5 + Math.random() * 1.5,
+                r: 10 + Math.random() * 15,
+                color: COLORS[Math.floor(Math.random() * COLORS.length)]
+            });
+        }
+    }
+    
+    function animateMenuBg() {
+        if (!menuCtx) return;
+        
+        menuCtx.fillStyle = '#1A1A2E';
+        menuCtx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+        
+        menuBalls.forEach(ball => {
+            ball.y += ball.vy;
+            if (ball.y > window.innerHeight + ball.r) {
+                ball.y = -ball.r;
+                ball.x = Math.random() * window.innerWidth;
+            }
+
+            
+            const gradient = menuCtx.createRadialGradient(
+                ball.x - ball.r/3, ball.y - ball.r/3, ball.r/6,
+                ball.x, ball.y, ball.r
+            );
+            gradient.addColorStop(0, lightenColor(ball.color, 40));
+            gradient.addColorStop(1, darkenColor(ball.color, 30));
+            
+            menuCtx.beginPath();
+            menuCtx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+            menuCtx.fillStyle = gradient;
+            menuCtx.globalAlpha = 0.5;
+            menuCtx.fill();
+            menuCtx.globalAlpha = 1;
+        });
+        
+        if (document.getElementById('menu-screen').classList.contains('active')) {
+            requestAnimationFrame(animateMenuBg);
+        }
+    }
+    
+    // ==================== GAME LOGIC ====================
+    function loadLevel(levelNum) {
+        GameState.currentLevel = levelNum;
+        GameState.moveCount = 0;
+        GameState.moveHistory = [];
+        GameState.selectedTube = -1;
+        GameState.isAnimating = false;
+        GameState.gameWon = false;
+        GameState.undoCount = 0;
+        GameState.hintMove = null;
+        Animation.confetti = [];
+        
+        let levelData;
+        if (levelNum <= LEVELS.length) {
+            levelData = LEVELS[levelNum - 1];
+        } else {
+            levelData = generateLevel(levelNum);
+        }
+        
+        // Deep copy level data
+        GameState.tubes = levelData.map(tube => [...tube]);
+        
+        calculateLayout();
+        updateUI();
+        render();
+    }
+    
+    function isValidMove(fromIndex, toIndex) {
+        const fromTube = GameState.tubes[fromIndex];
+        const toTube = GameState.tubes[toIndex];
+        
+        if (!fromTube || fromTube.length === 0) return false;
+        if (!toTube || toTube.length >= 4) return false;
+        if (toTube.length === 0) return true;
+        
+        return fromTube[fromTube.length - 1] === toTube[toTube.length - 1];
+    }
+
+    
+    function selectTube(index) {
+        const tube = GameState.tubes[index];
+        if (!tube || tube.length === 0) return;
+        
+        GameState.selectedTube = index;
+        GameState.hintMove = null;
+        playSound('click');
+        render();
+    }
+    
+    function deselectTube() {
+        GameState.selectedTube = -1;
+        render();
+    }
+    
+    function attemptMove(fromIndex, toIndex) {
+        if (fromIndex === toIndex) {
+            deselectTube();
+            return;
+        }
+        
+        if (isValidMove(fromIndex, toIndex)) {
+            executeMove(fromIndex, toIndex);
+        } else {
+            playSound('invalid');
+            shakeTube(fromIndex);
+            deselectTube();
+        }
+    }
+    
+    function executeMove(fromIndex, toIndex, isUndo = false) {
+        GameState.isAnimating = true;
+        GameState.hintMove = null;
+        
+        const fromTube = GameState.tubes[fromIndex];
+        const toTube = GameState.tubes[toIndex];
+        const ball = fromTube.pop();
+        
+        // Save for undo (if not an undo operation)
+        if (!isUndo) {
+            GameState.moveHistory.push({ from: toIndex, to: fromIndex, ball });
+            GameState.moveCount++;
+        }
+        
+        // Animate the drop
+        const fromPos = Layout.tubePositions[fromIndex];
+        const toPos = Layout.tubePositions[toIndex];
+        
+        Animation.active = true;
+        Animation.type = 'drop';
+        Animation.progress = 0;
+        Animation.duration = 200;
+        Animation.startTime = performance.now();
+        Animation.data = {
+            fromPos: {
+                x: fromPos.centerX,
+                y: fromPos.y - Layout.liftHeight
+            },
+            toPos: {
+                x: toPos.centerX,
+                y: toPos.y + Layout.tubeHeight - Layout.ballRadius - 6 - toTube.length * Layout.ballSpacing
+            },
+            color: ball,
+            fromIndex,
+            toIndex,
+            ball
+        };
+
+        
+        GameState.selectedTube = -1;
+        
+        function animate(time) {
+            const elapsed = time - Animation.startTime;
+            Animation.progress = Math.min(1, elapsed / Animation.duration);
+            
+            render();
+            
+            if (Animation.progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                // Animation complete
+                Animation.active = false;
+                toTube.push(ball);
+                playSound('drop');
+                GameState.isAnimating = false;
+                updateUI();
+                render();
+                
+                // Check win
+                if (checkWin()) {
+                    onWin();
+                }
+            }
+        }
+        
+        requestAnimationFrame(animate);
+    }
+    
+    function shakeTube(index) {
+        const tubeElements = document.querySelectorAll('.tube');
+        // Canvas shake animation
+        const pos = Layout.tubePositions[index];
+        if (!pos) return;
+        
+        const startTime = performance.now();
+        const duration = 300;
+        const originalX = pos.x;
+        
+        function shakeAnim(time) {
+            const elapsed = time - startTime;
+            const progress = elapsed / duration;
+            
+            if (progress < 1) {
+                const shake = Math.sin(progress * Math.PI * 6) * 8 * (1 - progress);
+                pos.x = originalX + shake;
+                Layout.tubePositions[index].centerX = pos.x + Layout.tubeWidth / 2;
+                render();
+                requestAnimationFrame(shakeAnim);
+            } else {
+                pos.x = originalX;
+                Layout.tubePositions[index].centerX = originalX + Layout.tubeWidth / 2;
+                render();
+            }
+        }
+        
+        requestAnimationFrame(shakeAnim);
+    }
+    
+    function checkWin() {
+        for (const tube of GameState.tubes) {
+            if (tube.length === 0) continue;
+            if (tube.length !== 4) return false;
+            const color = tube[0];
+            if (!tube.every(ball => ball === color)) return false;
+        }
+        return true;
+    }
+
+    
+    function onWin() {
+        GameState.gameWon = true;
+        playSound('win');
+        
+        // Start confetti
+        startConfetti();
+        
+        // Calculate stars
+        const optimal = OPTIMAL_MOVES[GameState.currentLevel - 1] || 40;
+        let stars = 1;
+        if (GameState.moveCount <= optimal * 1.2) stars = 3;
+        else if (GameState.moveCount <= optimal * 2) stars = 2;
+        
+        // Save progress
+        const maxLevel = Storage.load(Storage.keys.level, 1);
+        if (GameState.currentLevel >= maxLevel) {
+            Storage.save(Storage.keys.level, GameState.currentLevel + 1);
+        }
+        
+        const bestMoves = Storage.load(Storage.keys.best, {});
+        const levelKey = String(GameState.currentLevel);
+        if (!bestMoves[levelKey] || GameState.moveCount < bestMoves[levelKey]) {
+            bestMoves[levelKey] = GameState.moveCount;
+            Storage.save(Storage.keys.best, bestMoves);
+        }
+        
+        // Update daily streak
+        updateStreak();
+        
+        // Show win screen after delay
+        setTimeout(() => {
+            showWinScreen(stars);
+        }, 1500);
+        
+        // TODO: show interstitial ad here after every 3rd level complete
+    }
+    
+    function startConfetti() {
+        Animation.confetti = [];
+        for (let i = 0; i < 100; i++) {
+            Animation.confetti.push({
+                x: Math.random() * Layout.canvasWidth,
+                y: -10 - Math.random() * 50,
+                vy: 2 + Math.random() * 3,
+                vx: (Math.random() - 0.5) * 2,
+                size: 4 + Math.random() * 4,
+                color: COLORS[Math.floor(Math.random() * COLORS.length)]
+            });
+        }
+        
+        function animateConfetti() {
+            Animation.confetti.forEach(p => {
+                p.y += p.vy;
+                p.x += p.vx;
+            });
+            Animation.confetti = Animation.confetti.filter(p => p.y < Layout.canvasHeight + 20);
+            render();
+            
+            if (Animation.confetti.length > 0 && GameState.gameWon) {
+                requestAnimationFrame(animateConfetti);
+            }
+        }
+        
+        requestAnimationFrame(animateConfetti);
+    }
+
+    
+    function undo() {
+        if (GameState.moveHistory.length === 0 || GameState.isAnimating || GameState.gameWon) return;
+        
+        const lastMove = GameState.moveHistory.pop();
+        GameState.tubes[lastMove.from].push(lastMove.ball);
+        GameState.moveCount--;
+        GameState.undoCount++;
+        GameState.hintMove = null;
+        
+        playSound('undo');
+        updateUI();
+        render();
+        
+        // Show stuck button after 10+ undos
+        if (GameState.undoCount >= 10) {
+            document.getElementById('stuck-btn').classList.add('visible');
+        }
+    }
+    
+    function showHint() {
+        if (GameState.isAnimating || GameState.gameWon) return;
+        
+        const hint = findBestMove();
+        if (hint) {
+            GameState.hintMove = hint;
+            GameState.selectedTube = -1;
+            render();
+            
+            // Clear hint after 3 seconds
+            setTimeout(() => {
+                if (GameState.hintMove === hint) {
+                    GameState.hintMove = null;
+                    render();
+                }
+            }, 3000);
+        }
+    }
+    
+    function findBestMove() {
+        let bestMove = null;
+        let bestScore = -Infinity;
+        
+        for (let from = 0; from < GameState.tubes.length; from++) {
+            const fromTube = GameState.tubes[from];
+            if (fromTube.length === 0) continue;
+            
+            for (let to = 0; to < GameState.tubes.length; to++) {
+                if (from === to) continue;
+                if (!isValidMove(from, to)) continue;
+                
+                const score = evaluateMove(from, to);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = { from, to };
+                }
+            }
+        }
+        
+        return bestMove;
+    }
+
+    
+    function evaluateMove(fromIndex, toIndex) {
+        const fromTube = GameState.tubes[fromIndex];
+        const toTube = GameState.tubes[toIndex];
+        const ball = fromTube[fromTube.length - 1];
+        
+        let score = 0;
+        
+        // Prioritize moving to same-color tubes
+        if (toTube.length > 0 && toTube[toTube.length - 1] === ball) {
+            score += 10;
+            
+            // Extra points if destination has multiple same colors
+            let sameColorCount = 0;
+            for (let i = toTube.length - 1; i >= 0; i--) {
+                if (toTube[i] === ball) sameColorCount++;
+                else break;
+            }
+            score += sameColorCount * 5;
+        }
+        
+        // Prioritize moving to empty tube only if source tube is not all same color
+        if (toTube.length === 0) {
+            const isSourceUniform = fromTube.every(b => b === ball);
+            if (isSourceUniform) {
+                score -= 20; // Don't move from completed tube
+            } else {
+                score += 2;
+            }
+        }
+        
+        // Prioritize freeing up tubes that are close to complete
+        let sameFromBottom = 0;
+        for (let i = 0; i < fromTube.length - 1; i++) {
+            if (fromTube[i] === fromTube[0]) sameFromBottom++;
+            else break;
+        }
+        if (sameFromBottom >= 2) score += 3;
+        
+        return score;
+    }
+    
+    function addEmptyTube() {
+        GameState.tubes.push([]);
+        GameState.undoCount = 0;
+        document.getElementById('stuck-btn').classList.remove('visible');
+        calculateLayout();
+        render();
+    }
+    
+    // ==================== LEVEL GENERATION (Level 11+) ====================
+    function generateLevel(levelNum) {
+        const seed = levelNum * 12345;
+        let rng = seed;
+        
+        function random() {
+            rng = (rng * 1103515245 + 12345) & 0x7fffffff;
+            return rng / 0x7fffffff;
+        }
+        
+        // Determine number of colors and tubes based on level
+        const colorCount = Math.min(8, 5 + Math.floor((levelNum - 11) / 5));
+        const tubeCount = colorCount + 2;
+
+        
+        // Start with solved state
+        const tubes = [];
+        for (let c = 0; c < colorCount; c++) {
+            tubes.push([c, c, c, c]);
+        }
+        // Add empty tubes
+        for (let i = 0; i < tubeCount - colorCount; i++) {
+            tubes.push([]);
+        }
+        
+        // Shuffle by making random valid reverse moves
+        const shuffleMoves = 50 + levelNum * 5;
+        for (let i = 0; i < shuffleMoves; i++) {
+            const validMoves = [];
+            
+            for (let from = 0; from < tubes.length; from++) {
+                if (tubes[from].length === 0) continue;
+                
+                for (let to = 0; to < tubes.length; to++) {
+                    if (from === to) continue;
+                    if (tubes[to].length >= 4) continue;
+                    if (tubes[to].length === 0 || tubes[to][tubes[to].length - 1] === tubes[from][tubes[from].length - 1]) {
+                        validMoves.push({ from, to });
+                    }
+                }
+            }
+            
+            if (validMoves.length > 0) {
+                const move = validMoves[Math.floor(random() * validMoves.length)];
+                const ball = tubes[move.from].pop();
+                tubes[move.to].push(ball);
+            }
+        }
+        
+        return tubes;
+    }
+    
+    // ==================== UI UPDATES ====================
+    function updateUI() {
+        document.getElementById('level-num').textContent = GameState.currentLevel;
+        document.getElementById('move-count').textContent = GameState.moveCount;
+        document.getElementById('undo-btn').disabled = GameState.moveHistory.length === 0;
+    }
+    
+    function updateSoundIcons() {
+        const icon = soundEnabled ? '🔊' : '🔇';
+        document.querySelectorAll('.sound-toggle').forEach(btn => {
+            btn.textContent = icon;
+        });
+    }
+    
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        
+        if (screenId === 'menu-screen') {
+            initMenuBalls();
+            animateMenuBg();
+        }
+    }
+
+    
+    function showWinScreen(stars) {
+        const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+        document.getElementById('win-stars').textContent = starStr;
+        document.getElementById('win-move-count').textContent = GameState.moveCount;
+        showScreen('win-screen');
+    }
+    
+    function populateLevelGrid() {
+        const grid = document.getElementById('level-grid');
+        grid.innerHTML = '';
+        
+        const maxLevel = Storage.load(Storage.keys.level, 1);
+        const bestMoves = Storage.load(Storage.keys.best, {});
+        const totalLevels = Math.max(30, maxLevel + 5);
+        
+        for (let i = 1; i <= totalLevels; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'level-btn';
+            btn.dataset.level = i;
+            
+            if (i > maxLevel) {
+                btn.classList.add('locked');
+                btn.innerHTML = `<span>🔒</span>`;
+            } else if (bestMoves[String(i)]) {
+                btn.classList.add('completed');
+                const moves = bestMoves[String(i)];
+                const optimal = OPTIMAL_MOVES[i - 1] || 40;
+                let stars = 1;
+                if (moves <= optimal * 1.2) stars = 3;
+                else if (moves <= optimal * 2) stars = 2;
+                btn.innerHTML = `<span>${i}</span><span class="stars">${'⭐'.repeat(stars)}</span>`;
+            } else {
+                btn.innerHTML = `<span>${i}</span>`;
+            }
+            
+            if (i <= maxLevel) {
+                btn.addEventListener('click', () => startLevel(i));
+                btn.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    startLevel(i);
+                });
+            }
+            
+            grid.appendChild(btn);
+        }
+    }
+    
+    function startLevel(levelNum) {
+        loadLevel(levelNum);
+        showScreen('game-screen');
+    }
+    
+    function updateStreak() {
+        const today = new Date().toISOString().split('T')[0];
+        const lastPlayed = Storage.load(Storage.keys.lastPlayed, '');
+        let streak = Storage.load(Storage.keys.streak, 0);
+        
+        if (lastPlayed !== today) {
+            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            if (lastPlayed === yesterday) {
+                streak++;
+            } else {
+                streak = 1;
+            }
+            Storage.save(Storage.keys.streak, streak);
+            Storage.save(Storage.keys.lastPlayed, today);
+        }
+    }
+
+    
+    // ==================== INPUT HANDLING ====================
+    function handleCanvasInput(x, y) {
+        if (GameState.isAnimating || GameState.gameWon) return;
+        
+        // Find which tube was tapped
+        const tubeIndex = getTubeAtPosition(x, y);
+        
+        if (tubeIndex === -1) {
+            deselectTube();
+            return;
+        }
+        
+        // Clear hint when user interacts
+        GameState.hintMove = null;
+        
+        if (GameState.selectedTube === -1) {
+            selectTube(tubeIndex);
+        } else if (GameState.selectedTube === tubeIndex) {
+            deselectTube();
+        } else {
+            attemptMove(GameState.selectedTube, tubeIndex);
+        }
+    }
+    
+    function getTubeAtPosition(x, y) {
+        for (let i = 0; i < Layout.tubePositions.length; i++) {
+            const pos = Layout.tubePositions[i];
+            if (x >= pos.x && x <= pos.x + Layout.tubeWidth &&
+                y >= pos.y - Layout.liftHeight - 30 && y <= pos.y + Layout.tubeHeight) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    
+    function getCanvasCoordinates(e, canvas) {
+        const rect = canvas.getBoundingClientRect();
+        let x, y;
+        
+        if (e.touches && e.touches.length > 0) {
+            x = e.touches[0].clientX - rect.left;
+            y = e.touches[0].clientY - rect.top;
+        } else {
+            x = e.clientX - rect.left;
+            y = e.clientY - rect.top;
+        }
+        
+        // Account for canvas scaling
+        const scaleX = Layout.canvasWidth / rect.width;
+        const scaleY = Layout.canvasHeight / rect.height;
+        
+        return { x: x * scaleX, y: y * scaleY };
+    }
+    
+    // ==================== TITLE ANIMATION ====================
+    function initTitle() {
+        const title = 'ChromeSort';
+        const titleEl = document.getElementById('game-title');
+        titleEl.innerHTML = '';
+        
+        title.split('').forEach((letter, i) => {
+            const span = document.createElement('span');
+            span.className = 'title-letter';
+            span.textContent = letter;
+            span.style.color = TITLE_COLORS[i % TITLE_COLORS.length];
+            span.style.animationDelay = `${i * 0.1}s`;
+            titleEl.appendChild(span);
+        });
+    }
+
+    
+    // ==================== EVENT LISTENERS ====================
+    function initEventListeners() {
+        // Sound toggles
+        document.querySelectorAll('.sound-toggle').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                initAudio();
+                soundEnabled = !soundEnabled;
+                Storage.save(Storage.keys.sound, soundEnabled);
+                updateSoundIcons();
+            });
+        });
+        
+        // Menu buttons
+        document.getElementById('play-btn').addEventListener('click', () => {
+            initAudio();
+            populateLevelGrid();
+            showScreen('levelselect-screen');
+        });
+        
+        // Level select back button
+        document.getElementById('level-back-btn').addEventListener('click', () => {
+            showScreen('menu-screen');
+        });
+        
+        // Game back button
+        document.getElementById('game-back-btn').addEventListener('click', () => {
+            populateLevelGrid();
+            showScreen('levelselect-screen');
+        });
+        
+        // Game controls
+        document.getElementById('undo-btn').addEventListener('click', undo);
+        document.getElementById('newgame-btn').addEventListener('click', () => {
+            loadLevel(GameState.currentLevel);
+        });
+        document.getElementById('hint-btn').addEventListener('click', showHint);
+        document.getElementById('stuck-btn').addEventListener('click', addEmptyTube);
+        
+        // Win screen buttons
+        document.getElementById('nextlevel-btn').addEventListener('click', () => {
+            startLevel(GameState.currentLevel + 1);
+        });
+        document.getElementById('playagain-btn').addEventListener('click', () => {
+            loadLevel(GameState.currentLevel);
+            showScreen('game-screen');
+        });
+        
+        // Canvas input
+        gameCanvas.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const coords = getCanvasCoordinates(e, gameCanvas);
+            handleCanvasInput(coords.x, coords.y);
+        });
+        
+        gameCanvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            initAudio();
+            const coords = getCanvasCoordinates(e, gameCanvas);
+            handleCanvasInput(coords.x, coords.y);
+        }, { passive: false });
+    }
+
+    
+    // ==================== INITIALIZATION ====================
+    function init() {
+        // Load preferences
+        soundEnabled = Storage.load(Storage.keys.sound, true);
+        updateSoundIcons();
+        
+        // Initialize components
+        initTitle();
+        initCanvas();
+        initEventListeners();
+        initMenuBalls();
+        animateMenuBg();
+        
+        // Load initial level data for canvas sizing
+        loadLevel(1);
+        
+        // Show menu
+        showScreen('menu-screen');
+    }
+    
+    // Start when DOM ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+    </script>
+</body>
+</html>
